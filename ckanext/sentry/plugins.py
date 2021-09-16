@@ -4,8 +4,10 @@ from __future__ import unicode_literals
 import os
 import logging
 
-from raven.contrib.pylons import Sentry
-from raven.handlers.logging import SentryHandler
+import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration, SentryHandler
+from sentry_sdk.integrations.flask import FlaskIntegration
+from sentry_sdk.integrations.rq import RqIntegration
 
 
 from ckan import plugins
@@ -44,7 +46,16 @@ class SentryPlugin(plugins.SingletonPlugin):
             self._configure_logging(config)
 
         log.debug('Adding Sentry middleware...')
-        return Sentry(app, config)
+        sentry_log_level = config.get('sentry.log_level', logging.INFO)
+        sentry_sdk.init(
+            dsn=config.get('sentry.dsn'),
+            integrations=[
+                FlaskIntegration(),
+                LoggingIntegration(level=sentry_log_level),
+                RqIntegration()
+            ]
+        )
+        return app
 
     def _configure_logging(self, config):
         '''
@@ -53,15 +64,19 @@ class SentryPlugin(plugins.SingletonPlugin):
         Based on @rshk work on
         https://github.com/opendatatrentino/ckanext-sentry
         '''
-        handler = SentryHandler(config.get('sentry.dsn'))
+        handler = SentryHandler()
         handler.setLevel(logging.NOTSET)
 
-        loggers = ['', 'ckan', 'ckanext', 'sentry.errors']
         sentry_log_level = config.get('sentry.log_level', logging.INFO)
-        for name in loggers:
-            logger = logging.getLogger(name)
+        logger = logging.getLogger()
+        # ensure we haven't already registered the handler
+        if SentryHandler not in map(lambda x: x.__class__, logger.handlers):
             logger.addHandler(handler)
             logger.setLevel(sentry_log_level)
+            # Add StreamHandler to sentry's default so you can catch missed exceptions
+            logger = logging.getLogger('sentry.errors')
+            logger.propagate = False
+            logger.addHandler(logging.StreamHandler())
 
         log.debug('Setting up Sentry logger with level {0}'.format(
             sentry_log_level))
