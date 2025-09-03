@@ -8,6 +8,8 @@ This extension builds on top of the previous work of:
 * @noirbizarre on https://github.com/etalab/ckanext-sentry
 * @rshk on https://github.com/opendatatrentino/ckanext-sentry
 
+An alternative sentry-middleware-plugin that uses `sentry_sdk` (as `raven` is no longer supported) can be found here: [ckanext-sentry](https://github.com/stefina/ckanext-sentry)
+
 Installation
 ------------
 
